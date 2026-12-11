@@ -126,32 +126,14 @@
   /* Sem brilho pulsando em volta: parecia que a caixa "inflava" (pedido 29/10/2026); fica só a borda colorida */
   .hero.forte-alta, .hero.forte-baixa { border-color: var(--forte); border-top-color: var(--forte); }
   .hero.forte-alta .hero-price span, .hero.forte-baixa .hero-price span { animation: precoBrilha 2s ease-in-out infinite; }
-  /* Efeito por cima do preço: fogos (só na alta) */
   .hero { position: relative; overflow: hidden; }
-  .hero > :not(.efeito):not(.natal) { position: relative; z-index: 1; }
-  .efeito { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
-  .efeito .fogo { position: absolute; width: 0; height: 0; }
-  .efeito .fogo i { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%;
-    background: var(--cor); box-shadow: 0 0 6px var(--cor); opacity: 0; animation: faisca 2.6s ease-out infinite; }
-  @keyframes faisca { 0% { transform: rotate(var(--a)) translateY(0); opacity: 0; } 8% { opacity: 1; }
-    55% { transform: rotate(var(--a)) translateY(-30px); opacity: 1; }
-    100% { transform: rotate(var(--a)) translateY(-40px); opacity: 0; } }
+  .hero > * { position: relative; }
   /* Selo por cima do percentual, sem ocupar linha: a caixa não muda de tamanho */
   .forte-tag { position: absolute; right: 0; bottom: 100%; margin-bottom: 4px; white-space: nowrap; color: var(--forte);
     font-size: 11px; font-weight: 800; letter-spacing: 1.2px; animation: pisca 1.4s ease-in-out infinite; }
   @keyframes precoBrilha { 0%, 100% { text-shadow: none; } 50% { text-shadow: 0 0 18px var(--forte-brilho); } }
-  /* Natal (21 a 25/12, pedido 29/10/2026): Papai Noel no trenó passando atrás do preço, sem parar */
-  .natal { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-  .natal .treno { position: absolute; top: 34%; left: 0; white-space: nowrap; font-size: 40px; opacity: .55;
-    animation: trenoPassa 11s linear infinite; }
-  .natal .treno span { display: inline-block; animation: trenoBalanca 1.6s ease-in-out infinite; }
-  /* da direita para a esquerda: as renas (🦌) olham para a esquerda e vão na frente puxando o trenó */
-  @keyframes trenoPassa { from { transform: translateX(100vw); } to { transform: translateX(-110%); } }
-  @keyframes trenoBalanca { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
   @media (prefers-reduced-motion: reduce) {
     .hero.forte-alta, .hero.forte-baixa, .hero-price span, .forte-tag { animation: none !important; }
-    .efeito { display: none; }
-    .natal .treno, .natal .treno span { animation: none; left: 30%; }
   }
 
   /* Cards Dólar/Londres/N.York (modelo "E", 28/10/2026): fundo tingido, contorno e rodapé com a variação
@@ -436,8 +418,6 @@
 <div class="dono" id="dono" hidden></div>
 
 <div class="hero" id="hero">
-  <div class="efeito" id="efeito" aria-hidden="true"></div>
-  <div class="natal" id="natal" aria-hidden="true" hidden><div class="treno"><span>🦌🦌🛷🎅</span></div></div>
   <div class="hero-top">
     <div><span class="hero-t">CONILON 7/8</span></div>
     <div class="badge" id="conEstado"></div>
@@ -1007,7 +987,6 @@
       boxVar.innerHTML = "";
     }
     $("hero").className = "hero" + (forte ? " " + forte : "");
-    efeitoForte(forte);
 
 
     // Data do dólar: dia do pregão cujo valor está valendo (ver dolarVigente).
@@ -1072,24 +1051,6 @@
     el.hidden = !lista.length;
     if (lista.length) el.innerHTML = "<b>⚠️ AVISOS (SÓ VOCÊ VÊ)</b><ul><li>" +
       lista.join("</li><li>") + "</li></ul>";
-  }
-
-  // Efeito do card em variação forte: só fogos na alta (pedido 29/10/2026). Na baixa não há animação por cima
-  // (💸 voando retirado em 12/11/2026, pedido): ficam a borda vermelha, o preço pulsando e o selo FORTE BAIXA.
-  // Só é montado quando o estado muda, para a animação não reiniciar a cada atualização.
-  var efeitoAtual = "";
-  function efeitoForte(tipo) {
-    if (tipo === efeitoAtual) return;
-    efeitoAtual = tipo;
-    var html = "";
-    if (tipo === "forte-alta") {
-      [["8%", "34%", "#ffd54a", 0], ["42%", "26%", "#4cd964", .9], ["70%", "40%", "#ffb347", 1.7]].forEach(function (f) {
-        html += '<span class="fogo" style="left:' + f[0] + ";top:" + f[1] + ";--cor:" + f[2] + '">';
-        for (var a = 0; a < 360; a += 30) html += '<i style="--a:' + a + "deg;animation-delay:" + f[3] + 's"></i>';
-        html += "</span>";
-      });
-    }
-    $("efeito").innerHTML = html;
   }
 
   var loading = false, falhas = 0, horaOk = "", tOk = 0;
@@ -1757,15 +1718,6 @@
       " " + fmt(Math.abs(mudou), 0) + " pts no dia.");
     return t.map(function (x) { return "<p>" + x + "</p>"; }).join("");
   }
-
-  // ---------- Natal: Papai Noel atrás do preço de 21 a 25 de dezembro ----------
-  // (endereço com ?natal=1 mostra fora da época, para testar)
-  function mostrarNatal() {
-    var md = hojeBRT().slice(5);
-    $("natal").hidden = !(/[?&]natal=1/.test(location.search) || (md >= "12-21" && md <= "12-25"));
-  }
-  mostrarNatal();
-  setInterval(mostrarNatal, 60 * 60000);  // vira o dia com o app aberto
 
   // ---------- não contar este aparelho nas estatísticas (pedido 29/10/2026) ----------
   // 5 toques seguidos no logo (grão) liga/desliga. O script do Umami não envia nada quando existe
