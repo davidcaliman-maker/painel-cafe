@@ -1097,7 +1097,7 @@
       var parado = hist && hist.dolarParado === hojeBRT();
       if (aw && (!fx[tUsd] || parado)) fx[tUsd] = aw;
       if (!fx[tUsd]) throw new Error("Cotação do dólar indisponível");
-      var qLdn = f["ICEEUR:" + ctrLdn], qNy = f["ICEUS:" + ctrNy];
+      var qLdn = pregaoVigente(f["ICEEUR:" + ctrLdn], "londres"), qNy = pregaoVigente(f["ICEUS:" + ctrNy], "novaYork");
       var refLdn = String(calib().contrato || ctrLdn).toUpperCase();
       var dv = dolarVigente(fx[tUsd]);
       last = { usd: dv.valor, ldn: qLdn.close, ny: qNy.close, diaUsd: dv.dia,
@@ -1366,6 +1366,36 @@
   // Fechamento das bolsas, em minutos UTC: Londres 17h30 de Londres (16h30 UTC no horário de verão
   // britânico, do último domingo de março ao último domingo de outubro; 17h30 UTC fora dele) e
   // Nova York 13h30 de NY (17h30 UTC no horário de verão dos EUA; 18h30 UTC fora dele).
+  // Abertura das bolsas, em minutos UTC (+5 min do atraso da cotação): Londres 9h de Londres
+  // (8h UTC no verão britânico, 9h fora) e Nova York 4h15 de NY (8h15 UTC no verão dos EUA, 9h15 fora).
+  function abriuBolsa(nome, iso) {
+    var ano = +iso.slice(0, 4);
+    var domingo = function (mes, n) {
+      var d = new Date(Date.UTC(ano, n < 0 ? mes + 1 : mes, n < 0 ? 0 : 1));
+      if (n < 0) d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+      else d.setUTCDate(1 + (7 - d.getUTCDay()) % 7 + 7 * (n - 1));
+      return d.toISOString().slice(0, 10);
+    };
+    var verao = nome === "londres" ? iso >= domingo(2, -1) && iso < domingo(9, -1)
+                                   : iso >= domingo(2, 2) && iso < domingo(10, 1);
+    var abre = (verao ? 8 : 9) * 60 + (nome === "londres" ? 0 : 15) + 5;
+    var agora = new Date(), minUTC = agora.getUTCHours() * 60 + agora.getUTCMinutes();
+    return agora.toISOString().slice(0, 10) > iso || minUTC >= abre;
+  }
+  // Cotação de um pregão que ainda não começou (13/12/2026, domingo: o TradingView já trazia a barra de
+  // segunda 14/12, Londres 2.725 +2,95%, e o app e o alerta tratavam como ao vivo): até a bolsa abrir vale
+  // o último pregão do histórico, com a variação daquele dia.
+  function pregaoVigente(q, nome) {
+    if (!q || !q.time) return q;
+    var dia = isoUTC(q.time), hoje = hojeBRT();
+    if (dia < hoje || (dia === hoje && abriuBolsa(nome, hoje))) return q;
+    var dias = (hist && hist.dias || []).filter(function (d) { return d.data < dia && d.data <= hoje && d[nome] != null; });
+    var d = dias[dias.length - 1], p = dias[dias.length - 2];
+    if (!d) return q;
+    return { close: d[nome], prev: p ? p[nome] : null, change: p ? (d[nome] / p[nome] - 1) * 100 : null,
+             time: Date.parse(d.data + "T12:00:00Z") / 1000 };
+  }
+
   function fechouBolsa(nome, iso) {
     var ano = +iso.slice(0, 4);
     var domingo = function (mes, n) {  // n-ésimo domingo do mês (n = -1: o último)

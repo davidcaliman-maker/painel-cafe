@@ -35,7 +35,7 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   recarregam sozinhos quando há versão nova (`versao.json`, carimbado pelo workflow com o commit).
   → Mudança de tela = editar `index.html` e dar push. Não precisa gerar APK.
 - A cada mudança em `index.html`, suba o nome do cache em `app/src/main/assets/sw.js`
-  (`painel-agro-vN` → `vN+1`; hoje v81).
+  (`painel-agro-vN` → `vN+1`; hoje v82).
 - Teste no navegador (larguras 375 e 412 px) antes de publicar. Para testar local: servidor
   `python -m http.server 8765 -d app/src/main/assets` (contador Umami fica desligado fora do site oficial;
   `.claude/launch.json` tem a configuração "painel" para o preview do Claude). Os JSON gerados
@@ -202,6 +202,12 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
     reserva de 920,00 em 23/10 se faltasse o Cepea de 22/10).
 - Dias do histórico (`montar_dias`): toda data em que Londres OU NY negociou. Bolsa fechada (feriado
   UK/EUA, ex. 26/11 Ação de Graças, 28/12 Boxing Day) repete o último fechamento e vai em "fechadas".
+- **Pregão que ainda não começou (13/12/2026):** num domingo o TradingView já trazia a barra de segunda 14/12 (Londres
+  2.725, +2,95%) e o app mostrava como ao vivo. Agora `pregaoVigente()` no app: cotação com data futura, ou de hoje antes
+  da abertura (`abriuBolsa`: Londres 9h de Londres, NY 4h15 de NY, +5 min), vira o último pregão do `historico.json` com a
+  variação daquele dia. No historico.py, barras com data depois de hoje são descartadas. O alerta do APK
+  (`AlertaService.java`) ainda usa a cotação crua — disparou "forte alta" nesse domingo; corrigir só com APK novo
+  (oferecido ao usuário).
 - Contratos trocam sozinhos (dia 15 do mês anterior ao vencimento; Londres 2ª posição, NY 1ª),
   sem salto no preço (ajuste pela diferença entre contratos).
 - Rede: `pedir()` no index.html tenta Native → fetch do WebView → Native de novo após 3 s (no 5G o

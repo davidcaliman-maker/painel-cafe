@@ -394,6 +394,11 @@ async def main(caminho_config, caminho_saida):
     ldn = await historico_diario(f'{MERCADOS["londres"]["bolsa"]}:{contratos["londres"]}')
     ny = await historico_diario(f'{MERCADOS["novaYork"]["bolsa"]}:{contratos["novaYork"]}')
     usd = await historico_diario("FX_IDC:USDBRL")
+    # Barra de um pregão que ainda não aconteceu (13/12/2026, domingo: o TradingView já trazia segunda 14/12).
+    hoje_txt = hoje.isoformat()
+    for serie in (ldn, ny, usd):
+        for d in [d for d in serie if d > hoje_txt]:
+            del serie[d]
 
     # Segunda fonte do dólar: se a AwesomeAPI (cotação de hoje, depois das 9h) discordar mais de
     # 0,5% do TradingView, vale ela para hoje. O dia fica marcado "usdFonte" e, depois que passa,
