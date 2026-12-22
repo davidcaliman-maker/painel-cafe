@@ -128,6 +128,17 @@
   .hero.forte-alta .hero-price span, .hero.forte-baixa .hero-price span { animation: precoBrilha 2s ease-in-out infinite; }
   .hero { position: relative; overflow: hidden; }
   .hero > * { position: relative; }
+  /* Natal discreto (pedido 22/12/2026): até 26/12 gorrinho no logo (A) + neve leve atrás do preço (C);
+     de 27/12 a 06/01 só a frase de boas festas (B). Ligado por temaNatal(). */
+  .logo { position: relative; }
+  .logo .gorro { position: absolute; top: -13px; left: -7px; width: 30px; transform: rotate(-22deg); pointer-events: none; }
+  .hero > .neve { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .neve i { position: absolute; top: -8px; color: #fff; opacity: .35; font-style: normal; font-size: 10px;
+    animation: neveCai linear infinite; }
+  @keyframes neveCai { to { transform: translateY(170px); } }
+  .festas { text-align: center; font-size: 12.5px; color: var(--muted); margin: -2px 0 8px; letter-spacing: .3px; }
+  .festas b { color: #e8c66a; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { .neve i { animation: none; } }
   /* Selo por cima do percentual, sem ocupar linha: a caixa não muda de tamanho */
   .forte-tag { position: absolute; right: 0; bottom: 100%; margin-bottom: 4px; white-space: nowrap; color: var(--forte);
     font-size: 11px; font-weight: 800; letter-spacing: 1.2px; animation: pisca 1.4s ease-in-out infinite; }
@@ -417,7 +428,9 @@
 <div class="err" id="err"></div>
 <div class="dono" id="dono" hidden></div>
 
+<div class="festas" id="festas" hidden>🎄 <b>Boas festas!</b> Um <span id="festasAno"></span> de boas safras</div>
 <div class="hero" id="hero">
+  <div class="neve" id="neve" aria-hidden="true" hidden></div>
   <div class="hero-top">
     <div><span class="hero-t">CONILON 7/8</span></div>
     <div class="badge" id="conEstado"></div>
@@ -1748,6 +1761,31 @@
       " " + fmt(Math.abs(mudou), 0) + " pts no dia.");
     return t.map(function (x) { return "<p>" + x + "</p>"; }).join("");
   }
+
+  // ---------- Natal discreto (pedido 22/12/2026) ----------
+  // Até 26/12: gorrinho no logo + neve leve atrás do preço. De 27/12 a 06/01: só a frase de boas festas.
+  var GORRO = '<svg class="gorro" viewBox="0 0 40 30" aria-hidden="true"><path d="M4 24 C10 6 24 2 34 10 L28 14 C24 10 18 12 14 24Z" fill="#d62f3a"/>' +
+    '<rect x="2" y="21" width="24" height="7" rx="3.5" fill="#fff"/><circle cx="34" cy="10" r="4" fill="#fff"/></svg>';
+  function temaNatal() {
+    var hoje = hojeBRT(), md = hoje.slice(5);
+    var natal = md >= "12-15" && md <= "12-26", festas = md >= "12-27" || md <= "01-06";
+    var logo = document.querySelector(".brand .logo"), g = logo.querySelector(".gorro");
+    if (natal && !g) logo.insertAdjacentHTML("beforeend", GORRO);
+    if (!natal && g) g.remove();
+    var neve = $("neve");
+    if (natal && !neve.innerHTML) {
+      var h = "";
+      [[8, 0, 9], [22, 3, 11], [37, 6, 8], [55, 1, 10], [70, 4, 12], [86, 7, 9], [95, 2, 10]].forEach(function (f) {
+        h += '<i style="left:' + f[0] + "%;top:" + f[1] * 15 + "px;animation-duration:" + f[2] + "s;animation-delay:-" + f[1] + 's">❄</i>';
+      });
+      neve.innerHTML = h;
+    }
+    neve.hidden = !natal;
+    $("festasAno").textContent = +hoje.slice(0, 4) + (md >= "12-01" ? 1 : 0);
+    $("festas").hidden = !festas;
+  }
+  temaNatal();
+  setInterval(temaNatal, 60 * 60000);  // vira o dia com o app aberto
 
   // ---------- não contar este aparelho nas estatísticas (pedido 29/10/2026) ----------
   // 5 toques seguidos no logo (grão) liga/desliga. O script do Umami não envia nada quando existe
