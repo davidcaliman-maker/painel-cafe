@@ -35,7 +35,7 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   recarregam sozinhos quando há versão nova (`versao.json`, carimbado pelo workflow com o commit).
   → Mudança de tela = editar `index.html` e dar push. Não precisa gerar APK.
 - A cada mudança em `index.html`, suba o nome do cache em `app/src/main/assets/sw.js`
-  (`painel-agro-vN` → `vN+1`; hoje v82).
+  (`painel-agro-vN` → `vN+1`; hoje v83).
 - Teste no navegador (larguras 375 e 412 px) antes de publicar. Para testar local: servidor
   `python -m http.server 8765 -d app/src/main/assets` (contador Umami fica desligado fora do site oficial;
   `.claude/launch.json` tem a configuração "painel" para o preview do Claude). Os JSON gerados
@@ -150,6 +150,10 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   (segurar ou travar) / quase reta (< 5 pts), maior degrau (≥ 10 pts) e se a diferença próximo×longo aumentou/diminuiu no dia (≥ 2 pts). A janela anterior ao tocar no card LONDRES (com R$/saca) foi RETIRADA; o card voltou a
   "LONDRES". O Δ% do scanner pode diferir de outros sites (print do usuário: MAR27 −1,34% × app −0,50%).
 - **Natal (trenó do Papai Noel atrás do preço) — RETIRADO em 11/12/2026** a pedido do usuário. Não recriar.
+- **Natal discreto (pedido 22/12/2026, opções A/B/C/D mostradas; escolhido "A com C até 26/12, B depois"):** `temaNatal()`
+  pela data de Brasília: 15/12–26/12 gorrinho vermelho (SVG) no logo + neve leve (7 ❄ transparentes caindo devagar,
+  `#neve` atrás do preço; parada com "reduzir animações"); 27/12–06/01 a linha `#festas` "🎄 Boas festas! Um <ano> de boas
+  safras" acima do card do Conilon. Fora disso, nada. Volta sozinho todo ano nessas datas.
 - Feriados nacionais (`feriado()` no index.html; fixos + Carnaval seg/ter, Sexta Santa, Corpus Christi
   pela Páscoa): selo roxo FERIADO no lugar de AO VIVO (estimativa continua). Pedido do usuário em 01/10.
   **Dólar parado no feriado nacional (pedido 20/11/2026):** o câmbio daqui não abre; `dolarVigente` devolve o fechamento
