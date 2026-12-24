@@ -152,6 +152,10 @@
   .mkt { overflow: hidden; border-radius: 10px; text-align: center; background: var(--card);
     border: 1.5px solid var(--mkt-neutro); display: flex; flex-direction: column; }
   .mkt .h { padding: 6px 2px 0; font-size: min(13px, 3vw); font-weight: 700; letter-spacing: .5px; color: var(--muted); white-space: nowrap; }
+  /* Bolinha: verde = mercado aberto, cinza = fechado (pedido 24/12/2026, opção A) */
+  .mkt .h::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px;
+    vertical-align: 1px; background: #6b7a90; }
+  .mkt.aberto .h::before { background: #4cd964; box-shadow: 0 0 6px #4cd964; }
   .mkt .v { font-size: min(26px, 6.6vw); font-weight: 800; margin: 2px 0 0; font-variant-numeric: tabular-nums; }
   .mkt .d { font-size: 12.5px; font-weight: 500; color: var(--muted); padding-bottom: 6px; flex: 1; }
   .mkt .p { background: var(--mkt-neutro); font-size: min(14px, 3.3vw); font-weight: 800; padding: 4px 2px; white-space: nowrap;
@@ -1007,8 +1011,26 @@
     paintMkt($("mUsd"), last.qUsd, fmt(usd, 2), diaUsd.slice(8, 10) + "/" + diaUsd.slice(5, 7) + "/" + diaUsd.slice(0, 4));
     paintMkt($("mLdn"), last.qLdn, fmt(ldn, 0), ctrLabel(last.ctrLdn) + " - " + ddmm(last.qLdn.time));
     paintMkt($("mNy"), last.qNy, fmt(ny, 2), ctrLabel(last.ctrNy) + " - " + ddmm(last.qNy.time));
+    marcarAbertos();
     renderChart();
     renderDono();
+  }
+
+  // Bolinha dos cards. Bolsas: só com cotação de hoje (sem ela é fim de semana, feriado de lá ou ainda não
+  // abriu) e até o fechamento; Londres fecha às 12h30 em 24 e 31/12. Dólar: das 9h às 17h de Nova York
+  // (minutoFechado já inclui 30 min de folga), menos feriado nacional.
+  function marcarAbertos() {
+    if (!last) return;
+    var a = agoraBRT(), hoje = a.dia, md = hoje.slice(5);
+    var semana = new Date(hoje + "T12:00:00Z").getUTCDay(), util = semana >= 1 && semana <= 5;
+    var bolsa = function (q, nome) {
+      return util && !!q && isoUTC(q.time) === hoje && abriuBolsa(nome, hoje) && !fechouBolsa(nome, hoje);
+    };
+    var meioDia = (md === "12-24" || md === "12-31") && a.min >= 9 * 60 + 30;  // 12h30 de Londres = 9h30 daqui
+    $("mUsd").classList.toggle("aberto", util && !feriado(hoje) && last.diaUsd === hoje &&
+      a.min >= 9 * 60 && a.min < minutoFechado(hoje) - 30);
+    $("mLdn").classList.toggle("aberto", bolsa(last.qLdn, "londres") && !meioDia);
+    $("mNy").classList.toggle("aberto", bolsa(last.qNy, "novaYork"));
   }
 
   // ---------- avisos só para o dono (pedido 18/11/2026) ----------
@@ -1073,6 +1095,7 @@
     $("updHa").textContent = !tOk || loading ? "" : min < 1 ? "(agora)" : min < 60 ? "(há " + min + " min)" : "(há " + Math.floor(min / 60) + " h)";
   }
   setInterval(marcarHa, 30000);
+  setInterval(marcarAbertos, 30000);  // muda na hora de abrir/fechar mesmo sem conexão
   function refresh(forcarHist) {
     if (loading) return;
     loading = true;
