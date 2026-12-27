@@ -35,7 +35,7 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   recarregam sozinhos quando há versão nova (`versao.json`, carimbado pelo workflow com o commit).
   → Mudança de tela = editar `index.html` e dar push. Não precisa gerar APK.
 - A cada mudança em `index.html`, suba o nome do cache em `app/src/main/assets/sw.js`
-  (`painel-agro-vN` → `vN+1`; hoje v86).
+  (`painel-agro-vN` → `vN+1`; hoje v87).
 - Teste no navegador (larguras 375 e 412 px) antes de publicar. Para testar local: servidor
   `python -m http.server 8765 -d app/src/main/assets` (contador Umami fica desligado fora do site oficial;
   `.claude/launch.json` tem a configuração "painel" para o preview do Claude). Os JSON gerados
@@ -153,6 +153,11 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   aberto, cinza = fechado (`marcarAbertos()`, classe `aberto`). Bolsas: cotação de hoje + `abriuBolsa`/`fechouBolsa`; Londres
   fecha 12h30 de Londres (9h30 daqui) em 24 e 31/12. Dólar: 9h até 17h de NY (18h/19h daqui), menos feriado nacional.
   Fechamento antecipado de NY em véspera de feriado NÃO é tratado (a bolinha segue verde até o horário normal).
+- **FERIADO / SEM CONEXÃO na faixa de baixo dos cards (27/12/2026, opção C de 3):** `marcarFaixas()` troca a variação por FERIADO
+  (roxo) no card do mercado em feriado (dólar: `feriado()`; bolsas: `feriadoBolsa()`, calendário da Inglaterra/ICE US calculado,
+  ou "fechadas" do histórico a partir das 9h; se há cotação de hoje, não é feriado) ou por SEM CONEXÃO (laranja, nos três)
+  depois de 3 falhas seguidas; o card fica neutro. Noite e fim de semana continuam com a variação. O aviso do dono de
+  Londres/NY sem cotação também respeita `feriadoBolsa()`.
 - **Natal (trenó do Papai Noel atrás do preço) — RETIRADO em 11/12/2026** a pedido do usuário. Não recriar.
 - **Natal discreto (pedido 22/12/2026, opções A/B/C/D mostradas; escolhido "A com C até 26/12, B depois"):** `temaNatal()`
   pela data de Brasília: 15/12–26/12 gorrinho vermelho (SVG) no logo + neve leve (7 ❄ transparentes caindo devagar,
