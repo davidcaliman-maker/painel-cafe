@@ -167,6 +167,11 @@
   .mkt.down { background: rgba(255, 77, 79, .14); border-color: #ff4d4f; }
   .mkt.down .v { color: #ff5a5f; }
   .mkt.down .p { background: var(--red); }
+  /* Faixa de baixo com FERIADO ou SEM CONEXÃO no lugar da variação; card neutro (pedido 27/12/2026, opção C) */
+  .mkt.em-feriado, .mkt.sem-rede { background: var(--card); border-color: var(--mkt-neutro); }
+  .mkt.em-feriado .v, .mkt.sem-rede .v { color: inherit; }
+  .mkt.em-feriado .p { background: #5856d6; color: #fff; }
+  .mkt.sem-rede .p { background: #8a5a00; color: #fff; }
 
   /* Faixa das cotações (modelo "B", 28/10/2026): pílula com a hora, "há N min" e o botão ↻ ATUALIZAR */
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--card);
@@ -836,7 +841,7 @@
   function paintMkt(el, q, value, bottom) {
     el.classList.remove("up", "down");
     if (q && q.change) el.classList.add(q.change < 0 ? "down" : "up");  // 0% ou sem variação: cinza
-    el.querySelector(".p").textContent = pct(q && q.change);
+    el.dataset.pct = pct(q && q.change);  // a faixa pode mostrar um aviso no lugar (marcarFaixas)
     el.querySelector(".v").textContent = value;
     el.querySelector(".d").textContent = bottom;
   }
@@ -883,6 +888,35 @@
     if (FERIADOS_FIXOS.indexOf(iso.slice(5)) >= 0) return true;
     var p = pascoa(+iso.slice(0, 4));
     return [-48, -47, -2, 60].some(function (dias) { return new Date(p + dias * 86400000).toISOString().slice(0, 10) === iso; });
+  }
+
+  // Feriado da bolsa lá fora em dia de semana. Londres: feriados bancários da Inglaterra (o que cai no fim de
+  // semana passa para o próximo dia útil). N.York: feriados da ICE US (sábado → sexta, domingo → segunda;
+  // o Ano Novo no sábado não passa para sexta).
+  function feriadoBolsa(nome, iso) {
+    var ano = +iso.slice(0, 4), p = pascoa(ano);
+    var txt = function (t) { return new Date(t).toISOString().slice(0, 10); };
+    var dia = function (mes, d, sabado) {  // data fixa, já passada para o dia útil
+      var t = Date.UTC(ano, mes - 1, d), s = new Date(t).getUTCDay();
+      return txt(t + (s === 6 ? sabado : s === 0 ? 1 : 0) * 86400000);
+    };
+    var enesima = function (mes, sem, n) {  // n-ésimo dia da semana do mês (n = -1: o último)
+      var d = new Date(Date.UTC(ano, n < 0 ? mes : mes - 1, n < 0 ? 0 : 1));
+      d.setUTCDate(d.getUTCDate() + (n < 0 ? -((d.getUTCDay() - sem + 7) % 7) : (sem - d.getUTCDay() + 7) % 7 + 7 * (n - 1)));
+      return txt(d.getTime());
+    };
+    var sexta = txt(p - 2 * 86400000), lista;
+    if (nome === "londres") {
+      var natal = new Date(Date.UTC(ano, 11, 25)).getUTCDay();
+      lista = [dia(1, 1, 2), sexta, txt(p + 86400000), enesima(5, 1, 1), enesima(5, 1, -1), enesima(8, 1, -1)]
+        .concat((natal === 5 ? [25, 28] : natal === 6 ? [27, 28] : natal === 0 ? [26, 27] : [25, 26])
+          .map(function (d) { return ano + "-12-" + d; }));
+    } else {
+      lista = [dia(1, 1, 0), enesima(1, 1, 3), enesima(2, 1, 3), sexta, enesima(5, 1, -1), dia(6, 19, -1), dia(7, 4, -1),
+        enesima(9, 1, 1), enesima(11, 4, 4), dia(12, 25, -1)];
+    }
+    var s = new Date(iso + "T12:00:00Z").getUTCDay();
+    return s > 0 && s < 6 && lista.indexOf(iso) >= 0;
   }
 
   function isoUTC(ts) { return ts ? new Date(ts * 1000).toISOString().slice(0, 10) : ""; }
@@ -1031,6 +1065,24 @@
       a.min >= 9 * 60 && a.min < minutoFechado(hoje) - 30);
     $("mLdn").classList.toggle("aberto", bolsa(last.qLdn, "londres") && !meioDia);
     $("mNy").classList.toggle("aberto", bolsa(last.qNy, "novaYork"));
+    marcarFaixas(hoje, a.min, util);
+  }
+
+  // Faixa de baixo dos cards: SEM CONEXÃO depois de 3 falhas seguidas (~3 min), FERIADO no feriado daquele
+  // mercado, senão a variação. Bolsa: calendário (feriadoBolsa) ou, a partir das 9h, "fechadas" do histórico;
+  // se chegou cotação de hoje, não é feriado.
+  function marcarFaixas(hoje, min, util) {
+    var d = (hist && hist.dias || []).filter(function (x) { return x.data === hoje; })[0];
+    var fechadas = min >= 9 * 60 && d && d.fechadas || [];
+    var bolsa = function (q, nome) {
+      return util && isoUTC(q && q.time) !== hoje && (feriadoBolsa(nome, hoje) || fechadas.indexOf(nome) >= 0);
+    };
+    [["mUsd", util && feriado(hoje)], ["mLdn", bolsa(last.qLdn, "londres")], ["mNy", bolsa(last.qNy, "novaYork")]].forEach(function (c) {
+      var el = $(c[0]), rede = falhas >= 3;
+      el.classList.toggle("sem-rede", rede);
+      el.classList.toggle("em-feriado", !rede && c[1]);
+      el.querySelector(".p").textContent = rede ? "SEM CONEXÃO" : c[1] ? "FERIADO" : el.dataset.pct || "–";
+    });
   }
 
   // ---------- avisos só para o dono (pedido 18/11/2026) ----------
@@ -1064,9 +1116,9 @@
       }
       // 3) Londres e Nova York (depois das 7h; feriado lá fora aparece em "fechadas").
       if (a.min >= 7 * 60) {
-        if (last.qLdn && isoUTC(last.qLdn.time) !== hoje && fechadas.indexOf("londres") < 0)
+        if (last.qLdn && isoUTC(last.qLdn.time) !== hoje && fechadas.indexOf("londres") < 0 && !feriadoBolsa("londres", hoje))
           out.push("Londres sem cotação de hoje (a última é de " + ddmm(last.qLdn.time) + "). Pode ser feriado lá.");
-        if (a.min >= 7 * 60 + 30 && last.qNy && isoUTC(last.qNy.time) !== hoje && fechadas.indexOf("novaYork") < 0)
+        if (a.min >= 7 * 60 + 30 && last.qNy && isoUTC(last.qNy.time) !== hoje && fechadas.indexOf("novaYork") < 0 && !feriadoBolsa("novaYork", hoje))
           out.push("Nova York sem cotação de hoje (a última é de " + ddmm(last.qNy.time) + "). Pode ser feriado lá.");
       }
       // 4) Gráfico do dia e GitHub.
@@ -1159,6 +1211,7 @@
           (last ? " Mostrando os últimos valores" + (horaOk ? " (das " + horaOk + ")" : "") + "." : " Tente de novo em instantes.");
         $("err").style.display = "block";
       }
+      marcarAbertos();
       if (window.console) console.warn("Falha ao atualizar:", e && e.message);
     }).then(function () {
       loading = false;
