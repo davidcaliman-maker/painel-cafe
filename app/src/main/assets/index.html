@@ -132,6 +132,9 @@
      Ligado por temaNatal(). */
   .logo { position: relative; }
   .logo .gorro { position: absolute; top: -13px; left: -7px; width: 30px; transform: rotate(-22deg); pointer-events: none; }
+  /* Ano Novo (27/12 a 06/01): plaquinha dourada com o ano, por cima do logo, sem ocupar linha */
+  .logo .ano { position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); background: #e8c66a; color: #04172e;
+    font-size: 10px; line-height: 1; font-weight: 800; padding: 2px 5px; border-radius: 6px; pointer-events: none; }
   .hero > .neve { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .neve i { position: absolute; top: -8px; color: #fff; opacity: .35; font-style: normal; font-size: 10px;
     animation: neveCai linear infinite; }
@@ -1783,7 +1786,7 @@
   }
 
   // ---------- Natal discreto (pedido 22/12/2026) ----------
-  // De 15 a 26/12: gorrinho no logo + neve leve atrás do preço.
+  // De 15 a 26/12: gorrinho no logo + neve leve atrás do preço. De 27/12 a 06/01: plaquinha com o ano novo no logo.
   var GORRO = '<svg class="gorro" viewBox="0 0 40 30" aria-hidden="true"><path d="M4 24 C10 6 24 2 34 10 L28 14 C24 10 18 12 14 24Z" fill="#d62f3a"/>' +
     '<rect x="2" y="21" width="24" height="7" rx="3.5" fill="#fff"/><circle cx="34" cy="10" r="4" fill="#fff"/></svg>';
   function temaNatal() {
@@ -1801,6 +1804,13 @@
       neve.innerHTML = h;
     }
     neve.hidden = !natal;
+    var anoNovo = md >= "12-27" || md <= "01-06", placa = logo.querySelector(".ano");
+    if (anoNovo && !placa) {
+      logo.insertAdjacentHTML("beforeend", '<span class="ano"></span>');
+      placa = logo.querySelector(".ano");
+    }
+    if (anoNovo) placa.textContent = +hoje.slice(0, 4) + (md >= "12-27" ? 1 : 0);
+    else if (placa) placa.remove();
   }
   temaNatal();
   setInterval(temaNatal, 60 * 60000);  // vira o dia com o app aberto
