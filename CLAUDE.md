@@ -35,7 +35,7 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   recarregam sozinhos quando há versão nova (`versao.json`, carimbado pelo workflow com o commit).
   → Mudança de tela = editar `index.html` e dar push. Não precisa gerar APK.
 - A cada mudança em `index.html`, suba o nome do cache em `app/src/main/assets/sw.js`
-  (`painel-agro-vN` → `vN+1`; hoje v88).
+  (`painel-agro-vN` → `vN+1`; hoje v89).
 - Teste no navegador (larguras 375 e 412 px) antes de publicar. Para testar local: servidor
   `python -m http.server 8765 -d app/src/main/assets` (contador Umami fica desligado fora do site oficial;
   `.claude/launch.json` tem a configuração "painel" para o preview do Claude). Os JSON gerados
@@ -48,6 +48,13 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   e "AGRO" em negrito na cor do tema (`h1 small`), uma linha só; à direita, botões WhatsApp e tema.
 
 ## Telas (barra de abas no rodapé: PAINEL · CÁLCULO · CHUVA · NOTÍCIAS; roteamento por `#calculo`/`#chuva`/`#noticias`)
+- **Layout leve do Painel (28/12/2026, opção B; pedido: "muitas palavras, está pesado"; vale por cima dos itens abaixo):** saíram a pílula
+  "Cotações de…", o título HOJE/SEMANA (`#chTitulo`) e a frase grande (`#chSub`). Uma linha só (`.per-row`): Hoje/Semana, hora (`#upd`: só
+  "17:20"; "há N min" com 5+ min de atraso; laranja se a busca falhou) e botão "↻ Atualizar" (a PALAVRA fica: público sem familiaridade
+  com tecnologia). Abas só texto com risco embaixo; gráfico sem caixa; no Conilon o preço/variação do gráfico só aparecem ao arrastar o
+  dedo (já estão no card). Nota pequena no gráfico ("Último pregão: …", "Londres em feriado: só o dólar mexe"). Cards das bolsas: só o
+  vencimento, data só se não for de hoje; dólar dd/mm. "Ref. CCCV · Vitória-ES" cinza; variação sem "no dia"; "👥 N pessoas hoje".
+  Regra: não repetir na tela o que já está nela.
 - **Painel:** card destaque do Conilon (preço grande, selo AO VIVO/FECHADO dd/mm/FERIADO, variação =
   movimento do mercado no dia "+R$ x no dia"), cards Dólar/Londres/N.York (modelo "E" escolhido em 28/10/2026:
   fundo tingido + contorno + número + rodapé "▲ +0,45%"/"▼ −0,69%" em verde/vermelho; 0,00% cinza), faixa em
@@ -171,7 +178,7 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   `#neve` atrás do preço; parada com "reduzir animações"); fora disso, nada. Volta sozinho todo ano nessas datas.
   A frase "🎄 Boas festas! Um <ano> de boas safras" (27/12–06/01, linha acima do card) foi RETIRADA em 27/12/2026 a pedido:
   empurrava o layout para baixo. Enfeites não podem criar linha nova no topo.
-  No lugar (opção A de 4): plaquinha dourada com o ano novo embaixo do logo (`.logo .ano`), de 27/12 a 06/01.
+  No lugar (opção A de 4): plaquinhas douradas no logo, FELIZ em cima (`.ano.feliz`, pedido 28/12) e o ano novo embaixo (`.logo .ano`), de 27/12 a 06/01.
 - Feriados nacionais (`feriado()` no index.html; fixos + Carnaval seg/ter, Sexta Santa, Corpus Christi
   pela Páscoa): selo roxo FERIADO no lugar de AO VIVO (estimativa continua). Pedido do usuário em 01/10.
   **Dólar parado no feriado nacional (pedido 20/11/2026):** o câmbio daqui não abre; `dolarVigente` devolve o fechamento
