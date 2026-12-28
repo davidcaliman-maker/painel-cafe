@@ -35,7 +35,7 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   recarregam sozinhos quando há versão nova (`versao.json`, carimbado pelo workflow com o commit).
   → Mudança de tela = editar `index.html` e dar push. Não precisa gerar APK.
 - A cada mudança em `index.html`, suba o nome do cache em `app/src/main/assets/sw.js`
-  (`painel-agro-vN` → `vN+1`; hoje v87).
+  (`painel-agro-vN` → `vN+1`; hoje v88).
 - Teste no navegador (larguras 375 e 412 px) antes de publicar. Para testar local: servidor
   `python -m http.server 8765 -d app/src/main/assets` (contador Umami fica desligado fora do site oficial;
   `.claude/launch.json` tem a configuração "painel" para o preview do Claude). Os JSON gerados
@@ -158,6 +158,12 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   ou "fechadas" do histórico a partir das 9h; se há cotação de hoje, não é feriado) ou por SEM CONEXÃO (laranja, nos três)
   depois de 3 falhas seguidas; o card fica neutro. Noite e fim de semana continuam com a variação. O aviso do dono de
   Londres/NY sem cotação também respeita `feriadoBolsa()`.
+- **Londres em feriado com o câmbio aberto (28/12/2026, pedido):** nesse dia o app ficou preso em 24/12 (preço e gráfico só andavam
+  com Londres). Agora `soDolarHoje()`/`temPrecoHoje()`: a partir das 9h o Conilon fica AO VIVO sobre a base do dia (CCCV + 10), com
+  Londres parada no último fechamento e só o dólar mexendo; fecha normalmente às 18h30/19h30. `gerar_intradia` publica o dia com
+  Londres vazia (`feriado_londres()` = lista de `feriadoBolsa()`; manter iguais). Gráfico HOJE (`avisoFeriado()`): a aba do mercado em
+  feriado mostra "Feriado em …" + último fechamento, nunca o gráfico do pregão anterior; aba Conilon com a linha "Feriado em
+  Londres: hoje só o dólar mexe". Feriado aqui e em Londres (25/12): segue o último FECHADO, com a mensagem no gráfico.
 - **Natal (trenó do Papai Noel atrás do preço) — RETIRADO em 11/12/2026** a pedido do usuário. Não recriar.
 - **Natal discreto (pedido 22/12/2026, opções A/B/C/D mostradas; escolhido "A com C até 26/12, B depois"):** `temaNatal()`
   pela data de Brasília: 15/12–26/12 gorrinho vermelho (SVG) no logo + neve leve (7 ❄ transparentes caindo devagar,
@@ -202,7 +208,7 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
     `inicios` [{data, preco}]. O 1º é 26/10/2026: 925,00 (pedido do usuário na manhã de 26/10; antes 894,10 = fechamento do app em 23/10).
   - Depois que o câmbio fecha (17h NY → 18h30 no horário de verão dos EUA, 19h30 fora; `minutoFechado`
     no app = `minuto_fechado` no historico.py) o card mostra FECHADO dd/mm com `fechamentoApp`.
-    Madrugada/fim de semana/Londres fechada: mostra o último FECHADO.
+    Madrugada/fim de semana: mostra o último FECHADO (Londres em feriado com câmbio aberto: ver `soDolarHoje`).
   - Dias passados ficam como foram publicados (`marcar_fechamentos` copia `baseConilon`/`fechamentoApp`
     do historico.json no ar): troca de contrato de Londres não muda preços antigos. Dias até 23/10
     (época do Cepea) só repetem o publicado. Sem nenhum fechamento → historico.py falha (mantém o publicado).

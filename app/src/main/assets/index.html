@@ -963,11 +963,30 @@
     return { valor: valor, change: ref ? var2(valor, ref.usd) : null, dia: diaAnt };
   }
 
-  // "estimativa": Londres negociou hoje e ainda não são 18h30 com o dólar fechado.
-  // "fechado": depois disso, ou quando Londres não negociou hoje (madrugada, fim de semana, feriado em
-  // Londres) — aí vale o último fechamento do app.
+  // Bolsa em feriado hoje: calendário (feriadoBolsa) ou, a partir das 9h, "fechadas" do histórico; se
+  // chegou cotação de hoje, não é feriado.
+  function bolsaEmFeriado(nome) {
+    var a = agoraBRT(), hoje = a.dia, s = new Date(hoje + "T12:00:00Z").getUTCDay();
+    var q = last && (nome === "londres" ? last.qLdn : last.qNy);
+    if (s === 0 || s === 6 || isoUTC(q && q.time) === hoje) return false;
+    var d = (hist && hist.dias || []).filter(function (x) { return x.data === hoje; })[0];
+    return feriadoBolsa(nome, hoje) || (a.min >= 9 * 60 && (d && d.fechadas || []).indexOf(nome) >= 0);
+  }
+  // Londres em feriado e câmbio aberto aqui (28/12/2026): o dia vale, com Londres parada no último
+  // fechamento e só o dólar mexendo no preço, a partir das 9h.
+  function soDolarHoje() {
+    var a = agoraBRT();
+    return !!last && last.diaUsd === a.dia && a.min >= 9 * 60 && !feriado(a.dia) && bolsaEmFeriado("londres");
+  }
+  function temPrecoHoje() {
+    return !!last && !!last.qLdn && (isoUTC(last.qLdn.time) === hojeBRT() || soDolarHoje());
+  }
+
+  // "estimativa": há preço hoje (Londres negociou, ou só o dólar com Londres em feriado) e o dólar ainda não fechou.
+  // "fechado": depois disso, ou sem preço hoje (madrugada, fim de semana, feriado aqui e em Londres) — aí
+  // vale o último fechamento do app.
   function estadoConilon() {
-    if (!last || !last.qLdn || isoUTC(last.qLdn.time) !== hojeBRT()) return "fechado";
+    if (!temPrecoHoje()) return "fechado";
     return agoraBRT().min >= minutoFechado(hojeBRT()) ? "fechado" : "estimativa";
   }
 
@@ -990,7 +1009,7 @@
     if (estado === "estimativa") return aoVivo();
     var com = (hist && hist.dias || []).filter(function (d) { return d.fechamentoApp != null; }), ult = com[com.length - 1];
     // Fechou hoje, mas o GitHub ainda não publicou: o próprio app calcula (Londres e dólar de fechamento).
-    if (isoUTC(last.qLdn.time) === hoje && (!ult || ult.data < hoje)) return aoVivo();
+    if (temPrecoHoje() && (!ult || ult.data < hoje)) return aoVivo();
     if (ult) return { valor: ult.fechamentoApp, dia: ult.data, base: ult.baseConilon };
     var c = calib();
     return { valor: c.precoConilon, dia: c.data, base: null };
@@ -1065,19 +1084,13 @@
       a.min >= 9 * 60 && a.min < minutoFechado(hoje) - 30);
     $("mLdn").classList.toggle("aberto", bolsa(last.qLdn, "londres") && !meioDia);
     $("mNy").classList.toggle("aberto", bolsa(last.qNy, "novaYork"));
-    marcarFaixas(hoje, a.min, util);
+    marcarFaixas(hoje, util);
   }
 
   // Faixa de baixo dos cards: SEM CONEXÃO depois de 3 falhas seguidas (~3 min), FERIADO no feriado daquele
-  // mercado, senão a variação. Bolsa: calendário (feriadoBolsa) ou, a partir das 9h, "fechadas" do histórico;
-  // se chegou cotação de hoje, não é feriado.
-  function marcarFaixas(hoje, min, util) {
-    var d = (hist && hist.dias || []).filter(function (x) { return x.data === hoje; })[0];
-    var fechadas = min >= 9 * 60 && d && d.fechadas || [];
-    var bolsa = function (q, nome) {
-      return util && isoUTC(q && q.time) !== hoje && (feriadoBolsa(nome, hoje) || fechadas.indexOf(nome) >= 0);
-    };
-    [["mUsd", util && feriado(hoje)], ["mLdn", bolsa(last.qLdn, "londres")], ["mNy", bolsa(last.qNy, "novaYork")]].forEach(function (c) {
+  // mercado, senão a variação.
+  function marcarFaixas(hoje, util) {
+    [["mUsd", util && feriado(hoje)], ["mLdn", bolsaEmFeriado("londres")], ["mNy", bolsaEmFeriado("novaYork")]].forEach(function (c) {
       var el = $(c[0]), rede = falhas >= 3;
       el.classList.toggle("sem-rede", rede);
       el.classList.toggle("em-feriado", !rede && c[1]);
@@ -1122,7 +1135,7 @@
           out.push("Nova York sem cotação de hoje (a última é de " + ddmm(last.qNy.time) + "). Pode ser feriado lá.");
       }
       // 4) Gráfico do dia e GitHub.
-      if (a.min >= 7 * 60 && intra && intra.data !== hoje)
+      if (a.min >= 7 * 60 && intra && intra.data !== hoje && !(feriadoBolsa("londres", hoje) && feriadoBolsa("novaYork", hoje)))
         out.push("O gráfico de hoje não chegou (o último é de " + ddmmIso(intra.data) + ").");
       if (a.min >= 7 * 60 && a.min <= 18 * 60 && hist && hist.geradoEm) {
         var idade = Math.round((Date.now() - Date.parse(hist.geradoEm)) / 60000);
@@ -1373,8 +1386,8 @@
   // Últimos 7 pregões: histórico publicado + cotação ao vivo de hoje (dias úteis).
   function pontos(nome) {
     var dias = hist && hist.dias ? hist.dias.slice() : [];
-    // Só entra ponto de hoje se Londres já negociou hoje.
-    if (last && last.ctrLdn && isoUTC(last.qLdn.time) === hojeISO()) {
+    // Só entra ponto de hoje se já há preço hoje.
+    if (last && last.ctrLdn && temPrecoHoje()) {
       var hoje = hojeISO(), vivo = { data: hoje, usd: last.usd, londres: last.ldn, novaYork: last.ny };
       var ultimo = dias[dias.length - 1];
       vivo.fechamentoApp = precoConilon(estadoConilon()).valor;  // o mesmo preço do card
@@ -1384,6 +1397,9 @@
         dias.push(vivo);
       }
     }
+    // Londres em feriado, antes das 9h: o dia já está no histórico (N.York abriu), mas o Conilon ainda não tem preço.
+    if (nome === "conilon" && !temPrecoHoje())
+      dias = dias.filter(function (d) { return d.data !== hojeISO() || d.fechamentoApp != null; });
     return dias.slice(-7).map(function (d) { return { data: d.data, v: valor(nome, d) }; });
   }
 
@@ -1515,7 +1531,7 @@
     if (!last || intra.data !== a.dia || a.min > DIA_FIM || (ult != null && a.min <= ult)) return { p: p, vivo: false };
     var recente = ult != null && a.min - ult < 45;  // bolsa ainda negociando (senão já fechou)
     if (nome === "conilon") {
-      if (estadoConilon() === "estimativa" && isoUTC(last.qLdn.time) === a.dia)
+      if (estadoConilon() === "estimativa")
         v = arred10(fisicoConilon(last.ldn, Math.round(last.usd * 100) / 100));
     } else if (nome === "usd") {
       if (a.min >= 9 * 60) v = last.usd;
@@ -1533,8 +1549,33 @@
       fmt(Math.abs(dp), 2) + '%</span><small>' + quando + " · " + contra + '</small>';
   }
 
+  // Gráfico HOJE em dia de feriado: mensagem no lugar do gráfico do pregão anterior (pedido 28/12/2026).
+  // Devolve null quando há gráfico de hoje para mostrar.
+  function avisoFeriado() {
+    if (!last) return null;
+    var a = agoraBRT(), s = new Date(a.dia + "T12:00:00Z").getUTCDay(), util = s > 0 && s < 6;
+    var ldn = bolsaEmFeriado("londres"), fech = "A bolsa não abre hoje.<br>Último fechamento: ";
+    if (serie === "londres" && ldn)
+      return "<b>Feriado em Londres</b><br>" + fech + fmt(last.ldn, 0) + " (" + ddmm(last.qLdn.time) + ")";
+    if (serie === "novaYork" && bolsaEmFeriado("novaYork"))
+      return "<b>Feriado em Nova York</b><br>" + fech + fmt(last.ny, 2) + " (" + ddmm(last.qNy.time) + ")";
+    if (serie === "usd" && util && feriado(a.dia))
+      return "<b>Feriado nacional</b><br>O dólar não abre hoje.<br>Último fechamento: " + fmt(last.usd, 2) + " (" + ddmmIso(last.diaUsd) + ")";
+    if (!ldn) return null;
+    if (serie === "conilon" && feriado(a.dia)) return "<b>Feriado</b><br>Londres e o dólar não abrem hoje.";
+    if (serie === "conilon" && a.min < 9 * 60)
+      return "<b>Feriado em Londres</b><br>Hoje só o dólar mexe no preço.<br>O gráfico começa às 9h.";
+    return !intra || intra.data !== a.dia ? "O gráfico de hoje ainda não chegou." : null;
+  }
+
   function renderDia() {
-    var body = $("chBody");
+    var body = $("chBody"), aviso = avisoFeriado();
+    if (aviso) {
+      $("chSub").textContent = "";
+      $("chNow").textContent = "—"; $("chVar").innerHTML = "";
+      body.innerHTML = '<div class="empty">' + aviso + '</div>';
+      return;
+    }
     if (!intra || !intra.series) {
       $("chSub").textContent = "";
       $("chNow").textContent = "—"; $("chVar").innerHTML = "";
@@ -1544,7 +1585,7 @@
     if (arrastando) { pendente = true; return; }
     var a = agoraBRT(), ehHoje = intra.data === a.dia;
     var dSem = SEMANA_DIAS[new Date(intra.data + "T12:00:00Z").getUTCDay()];
-    $("chSub").textContent = ehHoje ? "" : "Último pregão: " + dSem + " " + ddmmIso(intra.data);
+    $("chSub").textContent = ehHoje ? (serie === "conilon" && bolsaEmFeriado("londres") ? "Feriado em Londres: hoje só o dólar mexe" : "") : "Último pregão: " + dSem + " " + ddmmIso(intra.data);
 
     var r = pontosDia(serie), p = r.p, ant = intra.anterior;
     // Linha pontilhada = fechamento anterior (no Conilon, o do app). A variação do Conilon é o
@@ -1560,7 +1601,7 @@
     }
     // Conilon: depois das 18h30 (dólar fechado) o topo mostra o fechamento do app.
     var fechApp = intra.fechamentoApp != null ? intra.fechamentoApp :
-      (ehHoje && last && estadoConilon() === "fechado" && isoUTC(last.qLdn.time) === a.dia ? precoConilon("fechado").valor : null);
+      (ehHoje && last && estadoConilon() === "fechado" && temPrecoHoje() ? precoConilon("fechado").valor : null);
     var lastP = p[p.length - 1];
     function cabecalhoPadrao() {
       if (serie === "conilon" && fechApp != null) cabecalhoDia(fechApp, refVar, "fechado", contra);

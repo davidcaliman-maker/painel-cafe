@@ -198,6 +198,13 @@ async def gerar_intradia(dias, usd_diario, simbolos, usd_reserva=None):
     b_ny = await barras(simbolos["novaYork"], "5", 400)
     b_usd = await barras("FX_IDC:USDBRL", "5", 400)
     dia = dt.datetime.fromtimestamp(b_ldn[-1][0], BRT).date().isoformat()
+    # Londres em feriado (28/12/2026): o gráfico é o de hoje mesmo assim, sem pontos de Londres e com o
+    # Conilon seguindo só o dólar. Fora do calendário, só depois das 9h (antes disso Londres pode não ter aberto).
+    agora = dt.datetime.now(BRT)
+    hoje_iso = agora.date().isoformat()
+    do_dia = next((d for d in dias if d["data"] == hoje_iso), {})
+    if dia < hoje_iso and "londres" in do_dia.get("fechadas", []) and (feriado_londres(hoje_iso) or agora.hour >= 9):
+        dia = hoje_iso
     ldn, ny, usd = por_minuto(b_ldn, dia), por_minuto(b_ny, dia), por_minuto(b_usd, dia)
     if feriado(dia):  # feriado nacional: o dólar fica parado no último dia útil (sem pontos no dia)
         usd = {}
@@ -208,7 +215,8 @@ async def gerar_intradia(dias, usd_diario, simbolos, usd_reserva=None):
 
     anteriores = [d for d in dias if d["data"] < dia]
     hoje = next((d for d in dias if d["data"] == dia), {})
-    if not ldn or not anteriores or hoje.get("baseConilon") is None:
+    so_dolar = "londres" in hoje.get("fechadas", [])
+    if not (ldn or so_dolar) or not anteriores or hoje.get("baseConilon") is None:
         raise RuntimeError(f"intradia sem dados suficientes para {dia}")
     ant, base = anteriores[-1], hoje["baseConilon"]
     dif = diferencial(base, ant)
@@ -221,9 +229,13 @@ async def gerar_intradia(dias, usd_diario, simbolos, usd_reserva=None):
         return usd_ant if v is None else v
 
     arred = lambda v: round(v * 10) / 10  # de 10 em 10 centavos, como no app
-    inicio_ldn = min(ldn)
+    if so_dolar:
+        ldn_vigente = lambda m: ant["londres"]
+    else:
+        ldn_vigente = lambda m: ultimo_ate(ldn, m)
+    inicio_ldn = min(ldn, default=0)
     minutos = sorted(set(ldn) | {m for m in usd if m >= 9 * 60 and m >= inicio_ldn})
-    conilon = [[m, arred((ultimo_ate(ldn, m) + dif) * 0.06 * round(usd_vigente(m), 2))] for m in minutos]
+    conilon = [[m, arred((ldn_vigente(m) + dif) * 0.06 * round(usd_vigente(m), 2))] for m in minutos]
 
     saida = {
         "data": dia,
@@ -248,11 +260,8 @@ async def gerar_intradia(dias, usd_diario, simbolos, usd_reserva=None):
 FERIADOS_FIXOS = ["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "12-25"]
 
 
-def feriado(iso):
-    """Feriado nacional (igual ao feriado() do index.html): fixos + Carnaval, Sexta Santa e Corpus Christi."""
-    if iso[5:] in FERIADOS_FIXOS:
-        return True
-    ano = int(iso[:4])  # Páscoa (algoritmo de Meeus/Jones/Butcher)
+def pascoa_de(ano):
+    """Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher)."""
     a, b, c = ano % 19, ano // 100, ano % 100
     d, e = divmod(b, 4)
     g = (b - (b + 8) // 25 + 1) // 3
@@ -261,8 +270,29 @@ def feriado(iso):
     l = (32 + 2 * e + 2 * i - h - k) % 7
     m = (a + 11 * h + 22 * l) // 451
     mes, dia = divmod(h + l - 7 * m + 114, 31)
-    pascoa = dt.date(ano, mes, dia + 1)
+    return dt.date(ano, mes, dia + 1)
+
+
+def feriado(iso):
+    """Feriado nacional (igual ao feriado() do index.html): fixos + Carnaval, Sexta Santa e Corpus Christi."""
+    if iso[5:] in FERIADOS_FIXOS:
+        return True
+    pascoa = pascoa_de(int(iso[:4]))
     return any((pascoa + dt.timedelta(days=n)).isoformat() == iso for n in (-48, -47, -2, 60))
+
+
+def feriado_londres(iso):
+    """Feriados bancários da Inglaterra em dia de semana. Mesma lista do index.html (feriadoBolsa)."""
+    d = dt.date.fromisoformat(iso)
+    seg = lambda mes, ultima: next(x for x in (dt.date(d.year, mes, n) for n in (range(31, 24, -1) if ultima else range(1, 8)))
+                                   if x.weekday() == 0)
+    ano_novo = dt.date(d.year, 1, 1)
+    while ano_novo.weekday() >= 5:
+        ano_novo += dt.timedelta(days=1)
+    natal = {4: (25, 28), 5: (27, 28), 6: (26, 27)}.get(dt.date(d.year, 12, 25).weekday(), (25, 26))
+    p = pascoa_de(d.year)
+    return d in [ano_novo, p - dt.timedelta(days=2), p + dt.timedelta(days=1), seg(5, False), seg(5, True), seg(8, True),
+                 *(dt.date(d.year, 12, n) for n in natal)]
 
 
 def montar_dias(ldn, ny, usd):
