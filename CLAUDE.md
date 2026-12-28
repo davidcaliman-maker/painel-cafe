@@ -35,7 +35,7 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   recarregam sozinhos quando há versão nova (`versao.json`, carimbado pelo workflow com o commit).
   → Mudança de tela = editar `index.html` e dar push. Não precisa gerar APK.
 - A cada mudança em `index.html`, suba o nome do cache em `app/src/main/assets/sw.js`
-  (`painel-agro-vN` → `vN+1`; hoje v89).
+  (`painel-agro-vN` → `vN+1`; hoje v90).
 - Teste no navegador (larguras 375 e 412 px) antes de publicar. Para testar local: servidor
   `python -m http.server 8765 -d app/src/main/assets` (contador Umami fica desligado fora do site oficial;
   `.claude/launch.json` tem a configuração "painel" para o preview do Claude). Os JSON gerados
@@ -53,7 +53,7 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   "17:20"; "há N min" com 5+ min de atraso; laranja se a busca falhou) e botão "↻ Atualizar" (a PALAVRA fica: público sem familiaridade
   com tecnologia). Abas só texto com risco embaixo; gráfico sem caixa; no Conilon o preço/variação do gráfico só aparecem ao arrastar o
   dedo (já estão no card). Nota pequena no gráfico ("Último pregão: …", "Londres em feriado: só o dólar mexe"). Cards das bolsas: só o
-  vencimento, data só se não for de hoje; dólar dd/mm. "Ref. CCCV · Vitória-ES" cinza; variação sem "no dia"; "👥 N pessoas hoje".
+  vencimento, data só se não for de hoje; dólar dd/mm. Linha "Ref. CCCV · Vitória-ES" RETIRADA do card no mesmo dia (pedido); variação sem "no dia"; "👥 N pessoas hoje".
   Regra: não repetir na tela o que já está nela.
 - **Painel:** card destaque do Conilon (preço grande, selo AO VIVO/FECHADO dd/mm/FERIADO, variação =
   movimento do mercado no dia "+R$ x no dia"), cards Dólar/Londres/N.York (modelo "E" escolhido em 28/10/2026:
@@ -147,7 +147,7 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
 - Card do Conilon NÃO deve mostrar ajuste, arroba nem faixa de indicadores (pedido do usuário).
 - Pouco texto na tela (pedido 28/10/2026): RETIRADOS "R$ por saca de 60 kg", "Variação nos últimos 7 pregões" e
   "De 5 em 5 minutos…" (o `#chSub` só aparece no fim de semana: "Último pregão: …").
-- Card do Conilon tem a linha "Referência diária: CCCV (Vitória-ES)" (`.hero-ref`, cor de destaque), pedido
+- (RETIRADA em 28/12/2026, a pedido; a tela não cita mais a fonte do preço.) Card do Conilon tinha a linha "Referência diária: CCCV (Vitória-ES)" (`.hero-ref`, cor de destaque), pedido
   28/10/2026 — única menção de fonte de preço na tela; NÃO citar os + R$ 10,00 (escolha do usuário).
 - **Todos os vencimentos de Londres (29/10/2026, versão final pedida com um print):** só com o gráfico em HOJE + aba
   LONDRES aparece abaixo dele o quadro `#curva` ("TODOS OS VENCIMENTOS · LONDRES"): gráfico da curva (9 vencimentos,
