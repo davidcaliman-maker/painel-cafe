@@ -295,16 +295,35 @@ def feriado_londres(iso):
                  *(dt.date(d.year, 12, n) for n in natal)]
 
 
-def montar_dias(ldn, ny, usd):
+async def incluir_feriado_londres(ny, usd, simbolo_ny, hoje_iso):
+    """Londres em feriado e câmbio aberto aqui: devolve {hoje} para montar_dias criar o dia de qualquer jeito.
+
+    28/12/2026: a série diária de Nova York não trazia o pregão de hoje e, sem Londres, o dia não existia no
+    histórico (gráfico HOJE preso em 24/12). Se falta N.York de hoje, usa a última barra de 5 min.
+    """
+    if not feriado_londres(hoje_iso) or feriado(hoje_iso) or hoje_iso not in usd:
+        return set()
+    if hoje_iso not in ny:
+        try:
+            b = por_minuto(await barras(simbolo_ny, "5", 400), hoje_iso)
+            if b:
+                ny[hoje_iso] = b[max(b)]
+            print(f"Londres em feriado: N.York de hoje pelas barras de 5 min ({len(b)} barras, {ny.get(hoje_iso)})")
+        except Exception as e:
+            print(f"Londres em feriado: N.York de hoje indisponível ({e})")
+    return {hoje_iso}
+
+
+def montar_dias(ldn, ny, usd, extras=()):
     """Um dia para cada data em que Londres ou Nova York negociou.
 
     Bolsa fechada no dia (feriado no Reino Unido ou nos EUA) repete o último fechamento dela e
-    fica listada em "fechadas". O dólar usa o último fechamento até o dia.
+    fica listada em "fechadas". "extras" = dias que entram mesmo sem bolsa (incluir_feriado_londres). O dólar usa o último fechamento até o dia.
     """
     inicio = max(min(ldn), min(ny), min(usd))
     ultimo = lambda serie, data: serie[max(k for k in serie if k <= data)]
     dias = []
-    for data in sorted(d for d in set(ldn) | set(ny) if d >= inicio):
+    for data in sorted(d for d in set(ldn) | set(ny) | set(extras) if d >= inicio):
         dia = {"data": data, "usd": ultimo(usd, data), "londres": ultimo(ldn, data), "novaYork": ultimo(ny, data)}
         fechadas = [nome for nome, serie in (("londres", ldn), ("novaYork", ny)) if data not in serie]
         if fechadas:
@@ -481,7 +500,10 @@ async def main(caminho_config, caminho_saida):
     # fechamento do app em 23/10, quando o Cepea deixou de ser usado.
     inicios = {i["data"]: float(i["preco"]) for i in cfg.get("inicios", [])}
     publicados = {d["data"]: d for d in anterior.get("dias", [])}
-    dias = montar_dias(ldn, ny, usd)
+    extras = await incluir_feriado_londres(ny, usd, f'{MERCADOS["novaYork"]["bolsa"]}:{contratos["novaYork"]}', hoje_iso)
+    # Dia já publicado com fechamento não some do histórico, mesmo que as séries diárias não o tragam depois.
+    extras |= {d for d, v in publicados.items() if v.get("fechamentoApp") is not None and d < hoje_iso}
+    dias = montar_dias(ldn, ny, usd, extras)
     for d in dias:
         pub = publicados.get(d["data"], {})
         if d["data"] == hoje_iso and usd_aw:

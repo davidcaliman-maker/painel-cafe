@@ -161,7 +161,8 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
 - **Londres em feriado com o câmbio aberto (28/12/2026, pedido):** nesse dia o app ficou preso em 24/12 (preço e gráfico só andavam
   com Londres). Agora `soDolarHoje()`/`temPrecoHoje()`: a partir das 9h o Conilon fica AO VIVO sobre a base do dia (CCCV + 10), com
   Londres parada no último fechamento e só o dólar mexendo; fecha normalmente às 18h30/19h30. `gerar_intradia` publica o dia com
-  Londres vazia (`feriado_londres()` = lista de `feriadoBolsa()`; manter iguais). Gráfico HOJE (`avisoFeriado()`): a aba do mercado em
+  Londres vazia (a série diária de N.York NÃO trouxe o pregão do dia em 28/12: `incluir_feriado_londres()` cria o dia e pega N.York
+  pelas barras de 5 min; `feriado_londres()` = lista de `feriadoBolsa()`; manter iguais). Gráfico HOJE (`avisoFeriado()`): a aba do mercado em
   feriado mostra "Feriado em …" + último fechamento, nunca o gráfico do pregão anterior; aba Conilon com a linha "Feriado em
   Londres: hoje só o dólar mexe". Feriado aqui e em Londres (25/12): segue o último FECHADO, com a mensagem no gráfico.
 - **Natal (trenó do Papai Noel atrás do preço) — RETIRADO em 11/12/2026** a pedido do usuário. Não recriar.
