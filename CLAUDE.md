@@ -35,7 +35,7 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   recarregam sozinhos quando há versão nova (`versao.json`, carimbado pelo workflow com o commit).
   → Mudança de tela = editar `index.html` e dar push. Não precisa gerar APK.
 - A cada mudança em `index.html`, suba o nome do cache em `app/src/main/assets/sw.js`
-  (`painel-agro-vN` → `vN+1`; hoje v91).
+  (`painel-agro-vN` → `vN+1`; hoje v92).
 - Teste no navegador (larguras 375 e 412 px) antes de publicar. Para testar local: servidor
   `python -m http.server 8765 -d app/src/main/assets` (contador Umami fica desligado fora do site oficial;
   `.claude/launch.json` tem a configuração "painel" para o preview do Claude). Os JSON gerados
@@ -55,6 +55,10 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   dedo (já estão no card). Nota pequena no gráfico ("Último pregão: …", "Londres em feriado: só o dólar mexe"). Cards das bolsas: só o
   vencimento, data só se não for de hoje; dólar dd/mm. Linha "Ref. CCCV · Vitória-ES" RETIRADA do card no mesmo dia (pedido); variação sem "no dia"; "👥 N pessoas usaram hoje". Na SEMANA, "▲ +x% desde dd/mm" numa linha só, à esquerda no Conilon.
   Regra: não repetir na tela o que já está nela.
+- **Efeito quando o preço muda (29/12/2026, opção B de 3; motivo: "a pessoa pensa que não é ao vivo"):** `mostrarPreco()`: os números
+  trocados rolam como placar e o preço fica verde/vermelho por 2 s. Só com mudança DE VERDADE (nunca simular movimento), comparando com
+  o último preço visto no aparelho (`precoVisto`), então vale também ao abrir o app. Dia novo ou base refeita: rola sem cor. A hora
+  (`#upd`) pisca a cada busca que deu certo, mesmo com o preço parado. Respeita "reduzir animações".
 - **Painel:** card destaque do Conilon (preço grande, selo AO VIVO/FECHADO dd/mm/FERIADO, variação =
   movimento do mercado no dia "+R$ x no dia"), cards Dólar/Londres/N.York (modelo "E" escolhido em 28/10/2026:
   fundo tingido + contorno + número + rodapé "▲ +0,45%"/"▼ −0,69%" em verde/vermelho; 0,00% cinza), faixa em
