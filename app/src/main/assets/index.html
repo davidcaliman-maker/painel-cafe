@@ -148,6 +148,22 @@
     .hero.forte-alta, .hero.forte-baixa, .hero-price span, .forte-tag { animation: none !important; }
   }
 
+  /* Preço mudou (opção B, 29/12/2026): os números trocados rolam como placar e o preço fica verde/vermelho por 2 s */
+  #fisConilon.subiu { animation: precoSubiu 2s ease-out; }
+  #fisConilon.caiu { animation: precoCaiu 2s ease-out; }
+  @keyframes precoSubiu { 0%, 50% { color: #4cd964; } }
+  @keyframes precoCaiu { 0%, 50% { color: #ff5a5f; } }
+  .rola { position: relative; display: inline-block; font-style: normal; clip-path: inset(0); }
+  .rola b { display: inline-block; font-weight: inherit; animation: rolaEntra .6s cubic-bezier(.2, .7, .3, 1) both; }
+  .rola b + b { position: absolute; left: 0; top: 0; animation-name: rolaSai; }
+  .rola.desce b { --de: -100%; --ate: 100%; }
+  @keyframes rolaEntra { from { transform: translateY(var(--de, 100%)); } to { transform: none; } }
+  @keyframes rolaSai { from { transform: none; } to { transform: translateY(var(--ate, -100%)); } }
+  /* A hora pisca a cada busca que deu certo, mesmo com o preço parado */
+  .hora.conferiu { animation: conferiu 1.2s ease-out; }
+  @keyframes conferiu { 0%, 40% { color: var(--orange); } }
+  @media (prefers-reduced-motion: reduce) { #fisConilon, .hora.conferiu { animation: none !important; } }
+
   /* Cards Dólar/Londres/N.York (modelo "E", 28/10/2026): fundo tingido, contorno e rodapé com a variação
      em verde (alta) ou vermelho (baixa); sem variação, cinza. */
   .mkt { overflow: hidden; border-radius: 10px; text-align: center; background: var(--card);
@@ -1023,13 +1039,40 @@
   // ---------- estado ----------
   var last = null;  // { usd, ldn, ny, qUsd, qLdn, qNy }
 
-  function render() {
+  // Escreve o preço do Conilon. O efeito só roda quando chega uma cotação nova (busca = true), com o Painel
+  // na tela e o preço diferente do último que a pessoa viu neste aparelho ("precoVisto"): vale também ao abrir.
+  // Verde/vermelho só se o dia e a base são os mesmos: dia novo ou base refeita não é alta nem baixa do mercado.
+  var precoGirando = null;  // texto de chegada enquanto os números rolam
+  function mostrarPreco(pc, busca) {
+    var el = $("fisConilon"), novo = fmt(pc.valor, 2), visto = null;
+    if (precoGirando !== novo) { precoGirando = null; el.textContent = novo; }
+    if (!busca || document.hidden || !el.offsetParent) return;
+    try { visto = JSON.parse(load("precoVisto")); } catch (e) {}
+    save("precoVisto", JSON.stringify({ v: pc.valor, dia: pc.dia, base: pc.base }));
+    var velho = visto && isFinite(visto.v) ? fmt(visto.v, 2) : novo;
+    if (velho === novo || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var alta = pc.valor > visto.v;
+    if (velho.length === novo.length) {
+      precoGirando = novo;
+      el.innerHTML = novo.split("").map(function (c, i) {
+        return c === velho[i] ? c : '<i class="rola' + (alta ? "" : " desce") + '"><b>' + c + '</b><b aria-hidden="true">' + velho[i] + '</b></i>';
+      }).join("");
+      setTimeout(function () { if (precoGirando === novo) { precoGirando = null; el.textContent = novo; } }, 700);
+    }
+    el.classList.remove("subiu", "caiu");
+    if (visto.dia === pc.dia && visto.base === pc.base) {
+      void el.offsetWidth;  // recomeça a animação se a anterior ainda estava rodando
+      el.classList.add(alta ? "subiu" : "caiu");
+    }
+  }
+
+  function render(busca) {
     if (!last) return;
     // Dólar arredondado a 2 casas, tanto na tela quanto no cálculo da saca.
     var usd = Math.round(last.usd * 100) / 100, ldn = last.ldn, ny = last.ny;
     var estado = estadoConilon(), pc = precoConilon(estado), fisCon = pc.valor, diaFech = ddmmIso(pc.dia);
 
-    $("fisConilon").textContent = fmt(fisCon, 2);
+    mostrarPreco(pc, busca === true);
     var badge = $("conEstado");
     // Feriado nacional: a bolsa lá fora negocia; o preço segue estimado pela bolsa.
     var ehFeriado = estado === "estimativa" && feriado(new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10));
@@ -1159,6 +1202,10 @@
     $("upd").classList.toggle("falhou", falhas > 0);
   }
   setInterval(marcarHa, 30000);
+  // Tira a classe quando o efeito acaba: senão ele se repetiria ao sair do Painel e voltar.
+  $("fisConilon").addEventListener("animationend", function (e) { if (e.target === this) this.classList.remove("subiu", "caiu"); });
+  $("upd").addEventListener("animationend", function () { this.classList.remove("conferiu"); });
+  function pararEfeitos() { $("fisConilon").classList.remove("subiu", "caiu"); $("upd").classList.remove("conferiu"); }
   setInterval(marcarAbertos, 30000);  // muda na hora de abrir/fechar mesmo sem conexão
   function refresh(forcarHist) {
     if (loading) return;
@@ -1209,7 +1256,10 @@
       var now = reservaUsada ? new Date(reservaUsada) : new Date();
       horaOk = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
       tOk = now.getTime();
-      render();
+      render(true);
+      $("upd").classList.remove("conferiu");
+      void $("upd").offsetWidth;
+      $("upd").classList.add("conferiu");
     }).catch(function (e) {
       // Falha passageira da rede não assusta: a faixa só aparece depois de ~3 min sem conseguir
       // (o app tenta de novo a cada minuto) ou se ainda não há nenhum valor para mostrar.
@@ -2198,6 +2248,7 @@
   var ABAS = { painel: "vPainel", calculo: "vCalculo", chuva: "vChuva", noticias: "vNoticias" };
   function abaAtual() { var h = location.hash.slice(1); return ABAS[h] ? h : "painel"; }
   function mostrarAba() {
+    pararEfeitos();
     var atual = abaAtual();
     Object.keys(ABAS).forEach(function (k) { $(ABAS[k]).hidden = k !== atual; });
     document.querySelectorAll("#tabbar button").forEach(function (b) {
