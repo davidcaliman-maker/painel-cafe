@@ -35,7 +35,7 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   recarregam sozinhos quando há versão nova (`versao.json`, carimbado pelo workflow com o commit).
   → Mudança de tela = editar `index.html` e dar push. Não precisa gerar APK.
 - A cada mudança em `index.html`, suba o nome do cache em `app/src/main/assets/sw.js`
-  (`painel-agro-vN` → `vN+1`; hoje v92).
+  (`painel-agro-vN` → `vN+1`; hoje v93).
 - Teste no navegador (larguras 375 e 412 px) antes de publicar. Para testar local: servidor
   `python -m http.server 8765 -d app/src/main/assets` (contador Umami fica desligado fora do site oficial;
   `.claude/launch.json` tem a configuração "painel" para o preview do Claude). Os JSON gerados
@@ -162,7 +162,8 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
   "LONDRES". O Δ% do scanner pode diferir de outros sites (print do usuário: MAR27 −1,34% × app −0,50%).
 - **Bolinha aberto/fechado nos cards Dólar/Londres/N.York (24/12/2026, opção A escolhida entre 4):** antes do nome, verde =
   aberto, cinza = fechado (`marcarAbertos()`, classe `aberto`). Bolsas: cotação de hoje + `abriuBolsa`/`fechouBolsa`; Londres
-  fecha 12h30 de Londres (9h30 daqui) em 24 e 31/12. Dólar: 9h até 17h de NY (18h/19h daqui), menos feriado nacional.
+  fecha 12h30 de Londres (9h30 daqui) só em 24/12 (em 31/12/2026 seguiu negociando depois disso; corrigido nesse dia). 31/12: sem câmbio
+  aqui (`semCambio()`: B3 e bancos fechados) → bolinha do dólar cinza e sem o aviso de dólar parado ao dono. Dólar: 9h até 17h de NY (18h/19h daqui), menos feriado nacional.
   Fechamento antecipado de NY em véspera de feriado NÃO é tratado (a bolinha segue verde até o horário normal).
 - **FERIADO / SEM CONEXÃO na faixa de baixo dos cards (27/12/2026, opção C de 3):** `marcarFaixas()` troca a variação por FERIADO
   (roxo) no card do mercado em feriado (dólar: `feriado()`; bolsas: `feriadoBolsa()`, calendário da Inglaterra/ICE US calculado,
@@ -423,8 +424,8 @@ numerados. Ele usa Android; o app também é distribuído para iPhone.
 - Feriado nacional (ex. 12/10): o app NÃO para — Londres/NY abrem, selo FERIADO, estimativa pela bolsa;
   o dia tem FECHAMENTO normal e o dia seguinte começa nele.
 - Londres fecha nos feriados bancários do Reino Unido em dia de semana: 25 e 28/12/2026; em 2027:
-  01/01, 26/03 (Sexta Santa), 29/03 (Páscoa UK), 03/05, 31/05, 30/08, 27 e 28/12. 24/12 e 31/12 fecham
-  mais cedo. NY fecha nos feriados dos EUA (ex. 26/11/2026 Ação de Graças). Tratado em `montar_dias`.
+  01/01, 26/03 (Sexta Santa), 29/03 (Páscoa UK), 03/05, 31/05, 30/08, 27 e 28/12. 24/12 fecha
+  mais cedo (9h30 daqui); em 31/12/2026 passou das 10h normalmente. NY fecha nos feriados dos EUA (ex. 26/11/2026 Ação de Graças). Tratado em `montar_dias`.
 - Recalibrar: o usuário passa "amanhã começa em R$ X" → acrescentar {"data": dia, "preco": X} em
   `inicios` no config.json (aprovado por ele ao pedir). Vale também para o dia de hoje (o gráfico e o
   card recalculam na próxima rodada).
