@@ -901,6 +901,9 @@
     return [-48, -47, -2, 60].some(function (dias) { return new Date(p + dias * 86400000).toISOString().slice(0, 10) === iso; });
   }
 
+  // Dia sem câmbio no Brasil: feriado nacional ou 31/12 (sem pregão na B3 nem expediente nos bancos).
+  function semCambio(iso) { return feriado(iso) || iso.slice(5) === "12-31"; }
+
   // Feriado da bolsa lá fora em dia de semana. Londres: feriados bancários da Inglaterra (o que cai no fim de
   // semana passa para o próximo dia útil). N.York: feriados da ICE US (sábado → sexta, domingo → segunda;
   // o Ano Novo no sábado não passa para sexta).
@@ -1110,8 +1113,8 @@
   }
 
   // Bolinha dos cards. Bolsas: só com cotação de hoje (sem ela é fim de semana, feriado de lá ou ainda não
-  // abriu) e até o fechamento; Londres fecha às 12h30 em 24 e 31/12. Dólar: das 9h às 17h de Nova York
-  // (minutoFechado já inclui 30 min de folga), menos feriado nacional.
+  // abriu) e até o fechamento; Londres fecha às 12h30 em 24/12. Dólar: das 9h às 17h de Nova York
+  // (minutoFechado já inclui 30 min de folga), menos feriado nacional e 31/12.
   function marcarAbertos() {
     if (!last) return;
     var a = agoraBRT(), hoje = a.dia, md = hoje.slice(5);
@@ -1119,8 +1122,9 @@
     var bolsa = function (q, nome) {
       return util && !!q && isoUTC(q.time) === hoje && abriuBolsa(nome, hoje) && !fechouBolsa(nome, hoje);
     };
-    var meioDia = (md === "12-24" || md === "12-31") && a.min >= 9 * 60 + 30;  // 12h30 de Londres = 9h30 daqui
-    $("mUsd").classList.toggle("aberto", util && !feriado(hoje) && last.diaUsd === hoje &&
+    // Véspera de Natal: Londres fecha 12h30 de lá = 9h30 daqui (visto em 24/12/2026). Em 31/12 NÃO: em 2026 seguiu negociando.
+    var meioDia = md === "12-24" && a.min >= 9 * 60 + 30;
+    $("mUsd").classList.toggle("aberto", util && !semCambio(hoje) && last.diaUsd === hoje &&
       a.min >= 9 * 60 && a.min < minutoFechado(hoje) - 30);
     $("mLdn").classList.toggle("aberto", bolsa(last.qLdn, "londres") && !meioDia);
     $("mNy").classList.toggle("aberto", bolsa(last.qNy, "novaYork"));
@@ -1157,7 +1161,7 @@
                fmt(baseDe(hoje).preco, 2) + ").");
     if (util && last) {
       // 2) Dólar, depois das 9h30 (no feriado nacional o câmbio daqui não abre).
-      if (a.min >= 9 * 60 + 30 && !feriado(hoje)) {
+      if (a.min >= 9 * 60 + 30 && !semCambio(hoje)) {
         var semPontos = intra && intra.data === hoje && a.min >= 10 * 60 &&
           !(intra.series.usd || []).some(function (x) { return x[0] >= 9 * 60; });
         if (hist && hist.dolarParado === hoje)
